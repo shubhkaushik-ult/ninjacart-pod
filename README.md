@@ -47,7 +47,7 @@ Storage note: everything is one JSON document, which is fine for hundreds of del
 
 ## Demo the full flow (one computer)
 
-1. In the Ops dashboard, click **Open** next to *Suresh Gowda* to open his driver portal.
+1. In the Ops dashboard, open the **Trips** tab, click **Auto-generate trips**, and assign a trip to *Suresh Gowda*. Then click **Open** next to him in the Drivers tab to open his driver portal. (No trip is assigned to anyone by default.)
 2. In the driver portal, click **Click here** on an outlet, enter returns, click **Acknowledge**. The screen shows *Waiting for customer confirmation*.
 3. In Ops, go to **Orders & Outlets** and click **Open customer view** on that invoice (or open the outlet's link under **Outlets**, which lists all its deliveries).
 4. As the customer, click **Reject** (the driver screen goes back to the returns form with the reason), or **Accept** (a 4-digit OTP pops up).

@@ -146,7 +146,7 @@ function renderTrips() {
           <button class="primary" onclick="assignTrip('${t.id}')" ${S.drivers.length ? '' : 'disabled'}>Assign trip to driver</button>
           <button class="small danger" onclick="deleteTrip('${t.id}')">Dissolve trip</button>
         </div>`
-      : `<div class="muted" style="margin-top:10px">Assigned to <b>${esc(t.driverName)}</b>${t.allCompleted ? ' · all stops delivered' : ''}</div>`;
+      : `<div class="muted" style="margin-top:10px">Assigned to <b>${esc(t.driverName)}</b>${t.allCompleted ? ' · all stops delivered' : ''}</div>${t.stops.every((o) => ['unassigned', 'assigned'].includes(o.status)) ? `<div class="row" style="margin-top:6px"><button class="small danger" onclick="deleteTrip('${t.id}', true)">Remove trip</button></div>` : ''}`;
     return `<div class="card" style="border-color:#d0d5dd">
       <div class="row"><h3 style="margin:0">${title}</h3><span class="spacer"></span><span class="muted">${t.stopCount} stop${t.stopCount === 1 ? '' : 's'}</span></div>
       ${t.plan ? `<div class="muted">${[t.plan.mdc, t.plan.vehicleType, t.plan.window && `Window ${esc(t.plan.window)}`, t.plan.totalKm && `${t.plan.totalKm} km`, t.plan.tonnage && `${t.plan.tonnage} kg`].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
@@ -180,8 +180,8 @@ async function assignTrip(tripId) {
   } catch (e) { toast(e.message, true); }
 }
 
-async function deleteTrip(tripId) {
-  if (!confirm('Dissolve this trip? Its outlets go back to the unassigned pool.')) return;
+async function deleteTrip(tripId, assigned) {
+  if (!confirm(assigned ? 'Remove this trip? The driver loses these stops and the orders go back to unassigned (orders created by a trip upload are deleted).' : 'Dissolve this trip? Its outlets go back to the unassigned pool.')) return;
   try { await api('DELETE', `/api/ops/trips/${tripId}`); toast('Trip dissolved'); refresh(); } catch (e) { toast(e.message, true); }
 }
 
@@ -464,9 +464,9 @@ function addOrderModal() {
 
 document.getElementById('autoGroupBtn').onclick = autoGroup;
 document.getElementById('clearTripsBtn').onclick = async () => {
-  const drafts = S.trips.filter((t) => !t.driverId).length, assigned = S.trips.length - drafts;
-  if (!drafts) return toast(assigned ? 'Only trips already assigned to drivers are left, they cannot be cleared here' : 'There are no trips to clear', true);
-  if (!confirm(`Clear all ${drafts} trip(s) that are not yet assigned to a driver?\n\nOrders that were created by a trip upload are deleted. Other orders go back to unassigned.${assigned ? `\n\n${assigned} trip(s) already with drivers will stay.` : ''}`)) return;
+  const clearable = S.trips.filter((t) => t.stops.every((o) => ['unassigned', 'assigned'].includes(o.status))).length, kept = S.trips.length - clearable;
+  if (!clearable) return toast(kept ? 'The remaining trips already have deliveries started, so they cannot be cleared' : 'There are no trips to clear', true);
+  if (!confirm(`Clear ${clearable} trip(s)? This includes trips already assigned to drivers if no delivery on them has started.\n\nOrders that were created by a trip upload are deleted. Other orders go back to unassigned.${kept ? `\n\n${kept} trip(s) with deliveries already started will stay.` : ''}`)) return;
   try {
     const r = await api('POST', '/api/ops/trips/clear');
     document.getElementById('importResult').innerHTML = '';
