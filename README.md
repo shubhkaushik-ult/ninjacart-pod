@@ -114,6 +114,15 @@ no SMS until a phone is added (the message log says "No phone number on file").
 
 The older `Outlet,Trip,Priority` CSV still imports (matched to existing open orders by outlet name).
 
+## Finishing a delivery: OTP or invoice photo (either one)
+
+After the driver acknowledges the returns, the delivery can be completed with **either** the customer's
+4-digit OTP **or** a photo of the physical invoice. A photo can also be sent with the OTP. Neither is
+required if the other is given, so a driver is never stuck (no OTP from the customer, or no camera).
+While the customer has not accepted yet, the driver screen offers **Complete with invoice photo instead**.
+A photo-only delivery is still digitally stamped by Ninjacart POD (marked as not OTP-verified), and the
+customer's invoice says it was confirmed by the driver with a photo.
+
 ## Navigation icon (driver)
 
 Each pending outlet in the driver portal has a round blue navigation-arrow icon beside its name (icon only, no text,

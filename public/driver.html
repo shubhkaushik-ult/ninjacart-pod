@@ -66,13 +66,14 @@ function renderOrder(o) {
   if (o.status === 'awaiting_customer') {
     app.innerHTML = `<div class="card center">
       <div class="spinner"></div><h2>Waiting for customer confirmation…</h2>
-      <p class="muted">The customer is checking the items and returns. Once they accept, they will get an OTP. Ask them for it.</p></div>
+      <p class="muted">The customer is checking the items and returns. Once they accept, they will get an OTP. Ask them for it.</p>
+      <button class="big" onclick="openOtp('${o.id}', true)" style="margin-top:8px">Complete with invoice photo instead</button></div>
       ${summaryCard(o)}`;
     return;
   }
   if (o.status === 'accepted') {
     app.innerHTML = `<div class="card center"><div class="big-icon">✅</div><h2>Customer accepted</h2><p class="muted">Ask the customer for the 4-digit OTP.</p>
-      <button class="primary big" onclick="openOtp('${o.id}')">Enter OTP</button></div>${summaryCard(o)}`;
+      <button class="primary big" onclick="openOtp('${o.id}')">Enter OTP or take photo</button></div>${summaryCard(o)}`;
     return openOtp(o.id);
   }
   if (o.status === 'completed') {
@@ -138,7 +139,7 @@ function shrinkPhoto(file) {
   });
 }
 
-function openOtp(oid) {
+function openOtp(oid, photoOnly) {
   if (otpModal) return;
   let photo = null, geo = null;
   // Best-effort location, captured as soon as the OTP step opens (doesn't block anything).
@@ -148,17 +149,18 @@ function openOtp(oid) {
       () => {}, { enableHighAccuracy: true, timeout: 10000 });
   }
   otpModal = modal(`
-    <h3>Enter OTP</h3><p class="muted">Ask the customer for the 4-digit OTP shown on their screen.</p>
-    <input class="otp-input" id="otpIn" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••">
-    <label style="margin-top:14px">Invoice photo</label>
-    <p class="muted" style="margin-top:-2px">Take a photo of the physical invoice. Required to complete the delivery.</p>
+    <h3>${photoOnly ? 'Complete with invoice photo' : 'Complete delivery'}</h3>
+    ${photoOnly ? '' : `<p class="muted">Either one is enough: the customer's 4-digit OTP, or a photo of the invoice.</p>
+    <input class="otp-input" id="otpIn" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="••••">`}
+    <label style="margin-top:14px">Invoice photo ${photoOnly ? '' : '<span class="muted">(optional if you enter the OTP)</span>'}</label>
+    ${photoOnly ? '<p class="muted" style="margin-top:-2px">Take a photo of the physical invoice to complete the delivery without the OTP.</p>' : ''}
     <input type="file" accept="image/*" capture="environment" id="otpPhoto">
     <img id="otpPreview" class="cam-preview" hidden>
     <div id="otpErr" class="err-text"></div>
     <div class="row" style="margin-top:16px"><button id="otpCancel">Close</button><span class="spacer"></span><button class="primary" id="otpSubmit">Submit</button></div>`);
-  const el = otpModal.el, inp = el.querySelector('#otpIn');
+  const el = otpModal.el, inp = el.querySelector('#otpIn') || document.createElement('input');
   const preview = el.querySelector('#otpPreview');
-  inp.focus();
+  if (!photoOnly) inp.focus();
   inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); };
   inp.onkeydown = (e) => { if (e.key === 'Enter') el.querySelector('#otpSubmit').click(); };
   el.querySelector('#otpPhoto').onchange = async (e) => {
@@ -170,12 +172,12 @@ function openOtp(oid) {
   };
   el.querySelector('#otpCancel').onclick = closeOtp;
   el.querySelector('#otpSubmit').onclick = async (ev) => {
-    if (!/^\d{4}$/.test(inp.value)) { el.querySelector('#otpErr').textContent = 'Enter all 4 digits'; return; }
-    if (!photo) { el.querySelector('#otpErr').textContent = 'Capture a photo of the invoice first'; return; }
+    if (inp.value && !/^\d{4}$/.test(inp.value)) { el.querySelector('#otpErr').textContent = 'Enter all 4 digits, or clear it and use the photo'; return; }
+    if (!inp.value && !photo) { el.querySelector('#otpErr').textContent = 'Enter the OTP, or take a photo of the invoice'; return; }
     ev.target.disabled = true;
     try {
       await api('POST', `/api/driver/${TOKEN}/orders/${oid}/verify-otp`,
-        { otp: inp.value, invoicePhoto: photo, lat: geo ? geo.lat : null, lng: geo ? geo.lng : null, accuracy: geo ? geo.accuracy : null });
+        { otp: inp.value, invoicePhoto: photo || null, lat: geo ? geo.lat : null, lng: geo ? geo.lng : null, accuracy: geo ? geo.accuracy : null });
       stopPoll(); lastStatus = null; await showOrder(oid);
     } catch (e) {
       el.querySelector('#otpErr').textContent = e.message; ev.target.disabled = false; inp.select();

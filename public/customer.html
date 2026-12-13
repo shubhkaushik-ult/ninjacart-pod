@@ -194,7 +194,8 @@ async function showInvoice(id) {
       <dt>Delivered on</dt><dd>${fmt(i.completedAt)}</dd>
     </dl>
     ${itemsTable(i.lines, true)}
-    ${i.pod ? `<div class="esign"><div class="muted">Digitally signed by customer</div>
+    ${i.pod && i.pod.completionMethod === 'photo' ? `<div class="esign"><div class="muted">Delivery confirmed by the driver with a photo of the invoice</div>
+      <div style="font-size:13px">Completed ${fmt(p.completedAt)}</div></div>` : i.pod ? `<div class="esign"><div class="muted">Digitally signed by customer</div>
       <div class="esign-name">${esc(i.customerName)}</div>
       <div style="font-size:13px">Accepted ${fmt(p.acceptedAt)} · verified by OTP ${fmt(p.completedAt)}${p.otpEnteredBy ? ` (entered by ${esc(p.otpEnteredBy)})` : ''}</div></div>` : ''}
     ${!i.pod ? '<div class="banner warn" style="margin-top:14px">This delivery was completed before digital signing was turned on, so it has no signature.</div>' : `<div class="stamp ${p.valid ? '' : 'bad'}">
