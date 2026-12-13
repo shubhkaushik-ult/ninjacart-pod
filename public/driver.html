@@ -29,8 +29,9 @@ async function route() {
 }
 
 // Opens Google Maps (the app on phones) with directions to the outlet.
-const navBtn = (s) => s.navUrl ? `<a class="btn nav-btn" href="${esc(s.navUrl)}" target="_blank" rel="noopener"
-  title="${s.hasLocation ? 'Directions to the outlet' : 'No exact location saved, searches the outlet name'}">🧭 Navigate</a>` : '';
+// Icon-only (no text) so it works without reading; sits beside the outlet name.
+const navBtn = (s) => s.navUrl ? `<a class="nav-icon" href="${esc(s.navUrl)}" target="_blank" rel="noopener" aria-label="Navigate to ${esc(s.outletName)}"
+  title="${s.hasLocation ? 'Directions to the outlet' : 'No exact location saved, searches the outlet name'}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M21 3 3 10.5l7 2.5 2.5 7z"/></svg></a>` : '';
 
 async function showList() {
   const r = await api('GET', `/api/driver/${TOKEN}`);
@@ -40,10 +41,10 @@ async function showList() {
   const done = r.stops.filter((s) => s.status === 'completed');
   const item = (s, i) => `
     <div class="outlet-item">
-      <div style="flex:1"><div class="name">${s.status !== 'completed' ? `${i + 1}. ` : ''}${esc(s.outletName)}</div><div class="muted">${esc(s.invoiceNo)} · ${s.lines.length} items${s.eta ? ` · ETA ${esc(s.eta)}` : ''}</div>
+      <div style="flex:1"><div class="name name-row"><span>${s.status !== 'completed' ? `${i + 1}. ` : ''}${esc(s.outletName)}</span>${s.status !== 'completed' ? navBtn(s) : ''}</div><div class="muted">${esc(s.invoiceNo)} · ${s.lines.length} items${s.eta ? ` · ETA ${esc(s.eta)}` : ''}</div>
         ${s.sameSpotAsPrevious && s.status !== 'completed' ? '<div class="muted">📍 Same location as the previous stop</div>' : ''}
         <div style="margin-top:4px">${pill(s.status)}</div></div>
-      ${s.status !== 'completed' ? `<div class="stop-actions">${navBtn(s)}<button class="primary" onclick="location.hash='o=${s.id}'">Click here</button></div>` : ''}
+      ${s.status !== 'completed' ? `<button class="primary" onclick="location.hash='o=${s.id}'">Click here</button>` : ''}
     </div>`;
   app.innerHTML = `
     <div class="card"><h2>Outlets to deliver (${pending.length})</h2>
@@ -98,7 +99,7 @@ function validateReturn(input, qty) {
 
 function renderReturnsForm(o) {
   app.innerHTML = `
-    ${o.navUrl ? `<div class="card row"><div style="flex:1"><b>${esc(o.outletName)}</b><div class="muted">${o.eta ? `ETA ${esc(o.eta)}` : 'Get directions to this outlet'}</div></div>${navBtn(o)}</div>` : ''}
+    ${o.navUrl ? `<div class="card"><div class="name-row"><b>${esc(o.outletName)}</b>${navBtn(o)}</div>${o.eta ? `<div class="muted">ETA ${esc(o.eta)}</div>` : ''}</div>` : ''}
     ${o.status === 'rejected' ? `<div class="banner err"><b>Customer rejected the details.</b>${o.rejectReason ? `<br>Reason: ${esc(o.rejectReason)}` : ''}<br>Please check the returns and acknowledge again.</div>` : ''}
     <div class="card">
       <table><thead><tr><th>SKU name</th><th class="num">Qty</th><th class="num">Returns</th></tr></thead><tbody>

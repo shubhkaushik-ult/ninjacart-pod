@@ -94,7 +94,7 @@ gives a CSV with the same columns and made-up rows.
 |---|---|
 | `Vehicle` (required) | Groups rows into trips: one draft trip per vehicle, named after it |
 | `Customer` (required) | Outlet name. Matched to an existing outlet by `CustomerId`, then by name; new outlets are created |
-| `Latitude`, `Longitude` (required columns) | Saved on the outlet; the driver's **Navigate** button opens Google Maps at this exact point |
+| `Latitude`, `Longitude` (required columns) | Saved on the outlet; the driver's navigation icon opens Google Maps at this exact point |
 | `StopNumber` | Stop order inside the trip. If a trip has no stop numbers, stops are ordered nearest-next from the first row using lat/long |
 | `CustomerId` | Stable outlet id, so a renamed outlet still matches |
 | `Tonnage` | Becomes the order line `Produce (kg)` with that quantity (returns work on it as usual) |
@@ -114,10 +114,10 @@ no SMS until a phone is added (the message log says "No phone number on file").
 
 The older `Outlet,Trip,Priority` CSV still imports (matched to existing open orders by outlet name).
 
-## Navigate button (driver)
+## Navigation icon (driver)
 
-Each pending outlet in the driver portal has a **🧭 Navigate** button, also shown at the top of the
-returns screen. It opens Google Maps directions (the Maps app on Android/iPhone) to the outlet's
+Each pending outlet in the driver portal has a round blue navigation-arrow icon beside its name (icon only, no text,
+44 px tap target), also shown beside the name at the top of the returns screen. It opens Google Maps directions (the Maps app on Android/iPhone) to the outlet's
 saved latitude/longitude, or searches the outlet name if no location is saved. Locations come from
 the trip plan upload, or from the optional "Location" field when adding an outlet in Ops (paste
 `lat, long` from Google Maps). Ops sees the same link as **📍 Map** on each trip stop.
