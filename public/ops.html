@@ -15,6 +15,7 @@
     <div class="card">
       <div class="row" style="margin-bottom:8px"><h2 style="margin:0">Trips</h2><span class="spacer"></span>
         <button class="primary" id="autoGroupBtn">Auto-generate trips</button>
+        <button class="danger" id="clearTripsBtn">Clear all trips</button>
         <button id="sampleCsvBtn">Download trip plan template</button>
         <button id="importCsvBtn">Upload trip plan (Excel / CSV)</button>
         <input type="file" id="importCsvFile" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
@@ -462,6 +463,17 @@ function addOrderModal() {
 }
 
 document.getElementById('autoGroupBtn').onclick = autoGroup;
+document.getElementById('clearTripsBtn').onclick = async () => {
+  const drafts = S.trips.filter((t) => !t.driverId).length, assigned = S.trips.length - drafts;
+  if (!drafts) return toast(assigned ? 'Only trips already assigned to drivers are left, they cannot be cleared here' : 'There are no trips to clear', true);
+  if (!confirm(`Clear all ${drafts} trip(s) that are not yet assigned to a driver?\n\nOrders that were created by a trip upload are deleted. Other orders go back to unassigned.${assigned ? `\n\n${assigned} trip(s) already with drivers will stay.` : ''}`)) return;
+  try {
+    const r = await api('POST', '/api/ops/trips/clear');
+    document.getElementById('importResult').innerHTML = '';
+    toast(`${r.clearedTrips} trip(s) cleared` + (r.deletedOrders ? `, ${r.deletedOrders} uploaded order(s) removed` : '') + (r.keptTrips ? `. ${r.keptTrips} assigned trip(s) kept` : ''));
+    refresh();
+  } catch (e) { toast(e.message, true); }
+};
 document.getElementById('sampleCsvBtn').onclick = downloadSampleCsv;
 document.getElementById('importCsvBtn').onclick = () => document.getElementById('importCsvFile').click();
 document.getElementById('importCsvFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importTripsCsv(f); };
