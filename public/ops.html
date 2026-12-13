@@ -16,13 +16,16 @@
     <div class="card">
       <div class="row" style="margin-bottom:8px"><h2 style="margin:0">Trips</h2><span class="spacer"></span>
         <button class="primary" id="autoGroupBtn">Auto-generate trips</button>
-        <button id="sampleCsvBtn">Download sample CSV</button>
-        <button id="importCsvBtn">Upload trips CSV</button>
-        <input type="file" id="importCsvFile" accept=".csv,text/csv" hidden></div>
+        <button id="sampleCsvBtn">Download trip plan template</button>
+        <button id="importCsvBtn">Upload trip plan (Excel / CSV)</button>
+        <input type="file" id="importCsvFile" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
       <p class="muted" style="margin-top:-6px">Outlets are grouped into a trip by area (the text after the last "-" in the outlet name).
         Assign a whole trip to a driver at once instead of picking individual outlets. Reorder a trip's stops with the arrows to
         set delivery priority. The outlet links inside a trip are generated and sent to the driver only once the trip is assigned.
-        You can also prepare trips outside the app: download the sample CSV, fill in Outlet/Trip/Priority in Excel, and upload it.</p>
+        You can also upload a pre-filled trip plan (.xlsx or .csv, one row per stop): rows are grouped into one trip per <b>Vehicle</b>,
+        stops follow <b>StopNumber</b>, and each outlet's <b>Latitude/Longitude</b> is saved so the driver can tap Navigate. New outlets are
+        created automatically and an order is made per stop (Tonnage as kg).</p>
+      <div id="importResult"></div>
       <div id="tripList"></div>
     </div>
   </section>
@@ -113,7 +116,7 @@ function render() {
     </tr>`).join('');
 
   document.getElementById('outletRows').innerHTML = S.outlets.map((o) => `
-    <tr><td><b>${esc(o.name)}</b><div class="muted">${esc(o.customerName)}</div></td><td>${esc(o.customerPhone || '–')}</td>
+    <tr><td><b>${esc(o.name)}</b><div class="muted">${esc(o.customerName)}</div>${o.lat != null ? `<a class="link" href="https://www.google.com/maps?q=${o.lat},${o.lng}" target="_blank" rel="noopener">📍 ${o.lat}, ${o.lng}</a>` : ''}</td><td>${esc(o.customerPhone || '–')}</td>
       <td><div class="link">${esc(o.link)}</div>
         <div class="row" style="margin-top:6px"><button class="small" onclick="copyText('${esc(o.link)}')">Copy</button><a class="btn small" href="${esc(o.link)}" target="_blank">Open</a></div></td></tr>`).join('')
     || `<tr><td colspan="3" class="muted">No outlets yet.</td></tr>`;
@@ -126,13 +129,15 @@ function render() {
 
 function renderTrips() {
   const el = document.getElementById('tripList');
-  if (!S.trips.length) { el.innerHTML = '<p class="muted">No trips yet. Click "Auto-generate trips" to group unassigned outlets by area, or add orders first.</p>'; return; }
+  if (!S.trips.length) { el.innerHTML = '<p class="muted">No trips yet. Upload a trip plan, or click "Auto-generate trips" to group unassigned outlets by area.</p>'; return; }
   el.innerHTML = S.trips.map((t) => {
     const title = t.area ? `Trip · ${esc(t.area)}` : 'Trip';
     const stopsHtml = t.stops.map((o, i) => `
       <div class="trip-stop" data-oid="${o.id}">
         <span class="muted" style="width:20px;display:inline-block">${i + 1}.</span>
-        <div style="flex:1"><b>${esc(o.outletName)}</b> <span class="muted">· ${esc(o.invoiceNo)} · ${o.lineCount} items</span> ${pill(o.status)}</div>
+        <div style="flex:1"><b>${esc(o.outletName)}</b> <span class="muted">· ${esc(o.invoiceNo)} · ${o.lineCount} items</span> ${pill(o.status)}
+          ${o.plan ? `<div class="muted">${[o.plan.eta && `ETA ${esc(o.plan.eta)}`, o.plan.tonnage != null && `${o.plan.tonnage} kg`, o.plan.legKm != null && `${o.plan.legKm} km from previous`].filter(Boolean).join(' · ')}${o.plan.sameSpotAsPrevious ? ' · <b>same location as previous stop</b>' : ''}</div>` : ''}</div>
+        <a class="btn small" href="${esc(o.navUrl)}" target="_blank" rel="noopener" title="${o.outletLat != null ? `${o.outletLat}, ${o.outletLng}` : 'No lat/long saved, searches by name'}">📍 Map</a>
         <div class="row" style="gap:4px">
           <button class="small" ${i === 0 ? 'disabled' : ''} onclick="moveStop('${t.id}','${o.id}',-1)" title="Move up">↑</button>
           <button class="small" ${i === t.stops.length - 1 ? 'disabled' : ''} onclick="moveStop('${t.id}','${o.id}',1)" title="Move down">↓</button>
@@ -154,6 +159,7 @@ function renderTrips() {
       : `<div class="muted" style="margin-top:10px">Assigned to <b>${esc(t.driverName)}</b>${t.allCompleted ? ' · all stops delivered' : ''}</div>`;
     return `<div class="card" style="border-color:#d0d5dd">
       <div class="row"><h3 style="margin:0">${title}</h3><span class="spacer"></span><span class="muted">${t.stopCount} stop${t.stopCount === 1 ? '' : 's'}</span></div>
+      ${t.plan ? `<div class="muted">${[t.plan.mdc, t.plan.vehicleType, t.plan.window && `Window ${esc(t.plan.window)}`, t.plan.totalKm && `${t.plan.totalKm} km`, t.plan.tonnage && `${t.plan.tonnage} kg`].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
       <div class="trip-stops">${stopsHtml}</div>
       ${mergeRow}
       ${assignRow}
@@ -197,18 +203,33 @@ async function mergeTrip(tripId) {
 
 function downloadSampleCsv() {
   const a = document.createElement('a');
-  a.href = '/api/ops/trips/sample-csv'; a.download = 'trips-template.csv';
+  a.href = '/api/ops/trips/sample-csv'; a.download = 'trip-plan-template.csv';
   document.body.appendChild(a); a.click(); a.remove();
 }
 
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(new Error('Could not read that file'));
+    r.readAsDataURL(file);
+  });
+}
+
 async function importTripsCsv(file) {
-  const csv = await file.text();
+  const box = document.getElementById('importResult');
+  if (file.size > 5 * 1024 * 1024) return toast('That file is too large (max 5 MB)', true);
+  box.innerHTML = '<div class="banner info">Uploading…</div>';
   try {
-    const r = await api('POST', '/api/ops/trips/import', { csv });
-    const msg = `${r.trips.length} trip(s) created` + (r.skipped.length ? `; ${r.skipped.length} row(s) skipped: ${r.skipped.join(' | ')}` : '');
-    toast(msg, r.skipped.length > 0 && !r.trips.length);
+    const r = await api('POST', '/api/ops/trips/import', { fileName: file.name, file: await fileToBase64(file) });
+    const stops = r.trips.reduce((n, t) => n + t.stopCount, 0);
+    const list = (title, items) => items.length ? `<details style="margin-top:6px"><summary>${title} (${items.length})</summary><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '';
+    box.innerHTML = `<div class="banner ${r.trips.length ? (r.skipped.length ? 'warn' : 'ok') : 'err'}">
+      <b>${esc(file.name)}:</b> ${r.trips.length} trip(s) created with ${stops} stop(s).
+      ${list('Rows skipped', r.skipped)}${list('Notes', r.notes || [])}
+      <div style="margin-top:6px"><button class="small" onclick="document.getElementById('importResult').innerHTML=''">Dismiss</button></div></div>`;
     refresh();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) { box.innerHTML = ''; toast(e.message, true); }
 }
 
 const driver = (id) => S.drivers.find((d) => d.id === id);
@@ -420,11 +441,12 @@ function addOutletModal() {
     <label>Outlet name</label><input id="oName">
     <label>Customer name</label><input id="oCust">
     <label>Customer phone</label><input id="oPhone" inputmode="tel" placeholder="Gets the confirmation link and OTP screen">
+    <label>Location <span class="muted">(optional: latitude, longitude)</span></label><input id="oLoc" placeholder="e.g. 12.9716, 77.5946 (copy from Google Maps)">
     <div id="oErr" class="err-text"></div>
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button data-close>Cancel</button><button class="primary" id="oSave">Add outlet</button></div>`);
   m.el.querySelector('#oSave').onclick = async () => {
     try {
-      await api('POST', '/api/ops/outlets', { name: m.el.querySelector('#oName').value, customerName: m.el.querySelector('#oCust').value, customerPhone: m.el.querySelector('#oPhone').value });
+      await api('POST', '/api/ops/outlets', { name: m.el.querySelector('#oName').value, customerName: m.el.querySelector('#oCust').value, customerPhone: m.el.querySelector('#oPhone').value, location: m.el.querySelector('#oLoc').value });
       m.close(); toast('Outlet added'); refresh();
     } catch (e) { m.el.querySelector('#oErr').textContent = e.message; }
   };

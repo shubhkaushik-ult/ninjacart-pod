@@ -87,3 +87,5 @@ td.num,th.num{text-align:right}
 @media print{header.bar,.tabs,.no-print,.brand-foot,.toast{display:none!important}body{background:#fff}main{max-width:none;padding:0}.card{border:0;padding:0}}
 .offline-note{font-size:13px;color:var(--warn);background:var(--warn-bg);border-radius:8px;padding:8px 10px;margin-bottom:10px}
 .plain-link{color:var(--info)}
+.stop-actions{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.btn.nav-btn{justify-content:center;border-color:var(--info);color:var(--info);background:var(--info-bg)}

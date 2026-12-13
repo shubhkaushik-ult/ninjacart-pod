@@ -82,12 +82,45 @@ grouped into a trip automatically, and the whole trip is assigned to a driver in
   hand) if you'd rather not use auto-grouping for a particular driver.
 - The driver portal always shows stops in their trip's priority order; trip-less orders (added to a
   driver the old way) come after, oldest first.
-- Trips can also be **premade outside the app**: click **Download sample CSV** on the Trips tab for
-  a template (columns `Outlet,Trip,Priority`), fill it in Excel (one row per outlet, grouping rows
-  into a trip by the Trip column, Priority setting the stop order within that trip), then **Upload
-  trips CSV**. Each outlet is matched by name to its current open, unassigned order; rows for an
-  outlet with no such order, or an unknown outlet name, are skipped and reported back rather than
-  failing the whole upload. This creates new draft trips — it doesn't merge into existing ones.
+- Trips can also be **premade outside the app** by uploading a trip plan (see below).
+
+## Trip plan upload (.xlsx or .csv)
+
+On the Trips tab, **Upload trip plan (Excel / CSV)** takes a pre-filled route-plan sheet, one row per
+stop, in the same layout as the route planner's export (`Trip.xlsx`). **Download trip plan template**
+gives a CSV with the same columns and made-up rows.
+
+| Column | Used for |
+|---|---|
+| `Vehicle` (required) | Groups rows into trips: one draft trip per vehicle, named after it |
+| `Customer` (required) | Outlet name. Matched to an existing outlet by `CustomerId`, then by name; new outlets are created |
+| `Latitude`, `Longitude` (required columns) | Saved on the outlet; the driver's **Navigate** button opens Google Maps at this exact point |
+| `StopNumber` | Stop order inside the trip. If a trip has no stop numbers, stops are ordered nearest-next from the first row using lat/long |
+| `CustomerId` | Stable outlet id, so a renamed outlet still matches |
+| `Tonnage` | Becomes the order line `Produce (kg)` with that quantity (returns work on it as usual) |
+| `MDC`, `VehicleType`, `DeliveryWindow`, `CumulativeDistance_km` | Shown on the trip card (hub, vehicle, window, total km, total kg) |
+| `EstimatedArrival`, `LegDistance_km` | Shown per stop (ETA on the driver's list too) |
+| `TotalStops` | Checked against the rows found; a mismatch is reported as a note |
+| `Case` | Stored with the trip |
+| optional `Phone`, `ContactName`, `InvoiceNo` | Customer phone/name for SMS, invoice number (auto-generated otherwise) |
+
+Header names are matched loosely (case, spaces and underscores ignored). Stops within 50 m of the
+previous stop (e.g. two outlets in one mall) are marked "Same location as the previous stop" for the
+driver. One order is created per stop, unless the outlet already has an open unassigned order, which
+is reused. Rows for an outlet that already has an open delivery on a trip are skipped and listed
+(so uploading the same file twice doesn't duplicate deliveries); dissolve the draft trips first to
+re-upload a corrected plan. The sheet has no customer phone numbers, so outlets created from it get
+no SMS until a phone is added (the message log says "No phone number on file").
+
+The older `Outlet,Trip,Priority` CSV still imports (matched to existing open orders by outlet name).
+
+## Navigate button (driver)
+
+Each pending outlet in the driver portal has a **🧭 Navigate** button, also shown at the top of the
+returns screen. It opens Google Maps directions (the Maps app on Android/iPhone) to the outlet's
+saved latitude/longitude, or searches the outlet name if no location is saved. Locations come from
+the trip plan upload, or from the optional "Location" field when adding an outlet in Ops (paste
+`lat, long` from Google Maps). Ops sees the same link as **📍 Map** on each trip stop.
 
 ## Driver location and invoice photo (at OTP entry)
 
@@ -212,6 +245,7 @@ This option is written from Bird's API docs but hasn't been tested against a liv
 - `lib/app.js`: all pages and API routes (used by `server.js` and by Netlify)
 - `netlify/functions/api.js`, `netlify.toml`: Netlify hosting
 - `lib/db.js`: JSON data store and sample data
+- `lib/sheet.js`: reads uploaded .xlsx / .csv files (no dependencies)
 - `lib/notify.js`: SMS (Gupshup, Twilio or Bird) / WhatsApp sending
 - `lib/env.js`: reads the `.env` file
 - `.env.example`: settings template
