@@ -4,7 +4,6 @@
 <body>
 <header class="bar"><span class="brand"><img src="/static/logo.png" alt="Ninjacart" onload="this.nextElementSibling.hidden=true" onerror="this.remove()"><span class="wordmark">ninjacart</span></span><h1>POD Ops Dashboard</h1><span class="spacer"></span><span class="sub" id="summary"></span><button class="small" id="refreshBtn" title="Load the latest data" style="margin:0 8px">↻ Refresh</button><button class="small" id="resetBtn" title="Clear all deliveries and activity">Reset test data</button></header>
 <main>
-  <div id="providerBanner"></div>
   <div class="tabs">
     <button data-tab="trips" class="active">Trips</button>
     <button data-tab="drivers">Drivers</button>
@@ -19,12 +18,6 @@
         <button id="sampleCsvBtn">Download trip plan template</button>
         <button id="importCsvBtn">Upload trip plan (Excel / CSV)</button>
         <input type="file" id="importCsvFile" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
-      <p class="muted" style="margin-top:-6px">Outlets are grouped into a trip by area (the text after the last "-" in the outlet name).
-        Assign a whole trip to a driver at once instead of picking individual outlets. Reorder a trip's stops with the arrows to
-        set delivery priority. The outlet links inside a trip are generated and sent to the driver only once the trip is assigned.
-        You can also upload a pre-filled trip plan (.xlsx or .csv, one row per stop): rows are grouped into one trip per <b>Vehicle</b>,
-        stops follow <b>StopNumber</b>, and each outlet's <b>Latitude/Longitude</b> is saved so the driver can tap Navigate. New outlets are
-        created automatically and an order is made per stop (Tonnage as kg).</p>
       <div id="importResult"></div>
       <div id="tripList"></div>
     </div>
@@ -82,10 +75,6 @@ async function refresh() {
 }
 
 function render() {
-  const p = S.providers;
-  const missing = [!p.sms && `SMS (${p.smsProvider})`, !p.whatsapp && 'WhatsApp'].filter(Boolean);
-  document.getElementById('providerBanner').innerHTML = missing.length
-    ? `<div class="banner warn"><b>${missing.join(' and ')} not connected.</b> Those messages are not reaching phones yet${p.sms || p.whatsapp ? '' : ', so copy links from the table to share them'}. Add the credentials in the .env file, or in Netlify environment variables when hosted (see README).</div>` : '';
   const open = S.orders.filter((o) => !['completed'].includes(o.status));
   document.getElementById('summary').textContent = `${S.drivers.length} drivers · ${open.length} open orders`;
 
